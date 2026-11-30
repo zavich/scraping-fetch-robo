@@ -133,6 +133,18 @@ describe('atualizarNomesPartes', () => {
       'MARIANA C. L.',
       'MARIANA COSTA DE LIMA',
     ],
+    [
+      'nome por extenso não vira outro nome que começa igual',
+      'MARIANA COSTA DE LIMA',
+      'MARIA COSTA DE LIMA',
+      'MARIA COSTA DE LIMA',
+    ],
+    [
+      'nome por extenso é completado com sobrenome do meio',
+      'MARIA COSTA DE LIMA',
+      'MARIA LIMA',
+      'MARIA COSTA DE LIMA',
+    ],
   ])('%s', (_caso, nomeNoTitulo, nomeDaParte, esperado) => {
     const [resultado] = atualizarNomesPartes(
       [titulo(`Decorrido o prazo de ${nomeNoTitulo} em 10/10/2026`)],

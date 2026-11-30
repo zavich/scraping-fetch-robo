@@ -491,8 +491,10 @@ function iniciaisMascaradas(nome: string): string {
   return pedacos.join('');
 }
 
-// Cada palavra do nome atual aparece no candidato, na mesma ordem, inteira ou
-// como início de palavra ("SINDICATO DOS TRAB" → "SINDICATO DOS TRABALHADORES ...").
+// Cada palavra do nome atual aparece no candidato, na mesma ordem. Palavra por
+// extenso precisa ser igual; só inicial de uma letra ("MARIANA C. L.") e a
+// última palavra, a que vem truncada ("SINDICATO DOS TRAB"), casam como início
+// de palavra. Assim "MARIA COSTA DE LIMA" não vira "MARIANA COSTA DE LIMA".
 function estendeNome(atual: string, candidato: string): boolean {
   const palavras = (nome: string) =>
     String(nome)
@@ -503,13 +505,14 @@ function estendeNome(atual: string, candidato: string): boolean {
       .split(/\s+/)
       .filter(Boolean);
 
+  const doAtual = palavras(atual);
   const doCandidato = palavras(candidato);
   let posicao = 0;
-  for (const palavra of palavras(atual)) {
-    while (
-      posicao < doCandidato.length &&
-      !doCandidato[posicao].startsWith(palavra)
-    ) {
+  for (const [i, palavra] of doAtual.entries()) {
+    const porInicio = palavra.length === 1 || i === doAtual.length - 1;
+    const casa = (outra: string) =>
+      porInicio ? outra.startsWith(palavra) : outra === palavra;
+    while (posicao < doCandidato.length && !casa(doCandidato[posicao])) {
       posicao++;
     }
     if (posicao === doCandidato.length) return false;
