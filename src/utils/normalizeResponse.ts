@@ -430,15 +430,10 @@ export function atualizarNomesPartes(
   return partes.map((parte) => {
     if (parte.tipo === 'ADVOGADO') return parte;
 
-    const sigParte = isInitialsLikeName(parte.nome)
-      ? initialsFingerprint(parte.nome)
-      : gerarSiglas(parte.nome);
+    const mascara = iniciaisMascaradas(parte.nome);
     let melhorNome = parte.nome;
 
     for (const { nome: nomeTitulo, siglas: sigTituloRaw } of nomesUnicos) {
-      const sigTitulo = sigTituloRaw.replace(/[^A-Z0-9]/g, '')?.trim();
-      const sigParteClean = sigParte.replace(/[^A-Z0-9]/g, '')?.trim();
-
       // Número do documento bate → assume direto
       if (
         parte.documento?.numero &&
@@ -448,24 +443,22 @@ export function atualizarNomesPartes(
         break;
       }
 
-      // Comparador simples e robusto
-      if (matchSiglas(sigParteClean, sigTitulo)) {
-        // Iniciais parecidas não bastam para trocar um nome por extenso: o
-        // candidato precisa ser o mesmo nome estendido (ex.: nome truncado).
-        // Nome em sigla (parte mascarada) só aceita candidato com as mesmas
-        // iniciais exatas: a tolerância de prefixo/subsequência trocava
-        // substituídos de ação coletiva pelo nome do sindicato.
-        const podeTrocar =
-          nomePlausivel(nomeTitulo) &&
-          (isInitialsLikeName(parte.nome)
-            ? sigParteClean === sigTitulo ||
-              sigParteClean === initialsFingerprint(nomeTitulo)
-            : estendeNome(parte.nome, nomeTitulo));
-        if (podeTrocar && isBetterNameCandidate(melhorNome, nomeTitulo)) {
-          melhorNome = nomeTitulo;
-        }
-        // Continua procurando para privilegiar nome por extenso quando existir.
-        continue;
+      // Iniciais parecidas não bastam. Antes, prefixo/subsequência de
+      // iniciais trocava o reclamante pelo juiz, pedaço de título ou
+      // sindicato. Agora:
+      // - nome mascarado só aceita candidato com as mesmas iniciais exatas
+      //   (com ou sem as preposições);
+      // - nome por extenso só aceita ele mesmo estendido (ex.: truncado).
+      const mesmoNome = mascara
+        ? mascara === sigTituloRaw.replace(/[^A-Z0-9]/g, '') ||
+          mascara === initialsFingerprint(nomeTitulo)
+        : estendeNome(parte.nome, nomeTitulo);
+      if (
+        mesmoNome &&
+        nomePlausivel(nomeTitulo) &&
+        isBetterNameCandidate(melhorNome, nomeTitulo)
+      ) {
+        melhorNome = nomeTitulo;
       }
     }
 
@@ -480,6 +473,22 @@ export function atualizarNomesPartes(
 function nomePlausivel(nome: string): boolean {
   if (/[()]/.test(nome)) return false;
   return countInformativeWords(nome) >= 2;
+}
+
+// Iniciais de um nome mascarado pelo PJe ("M. C. L.", "M.C.L.", "S.A."), ou ''
+// se o nome não for mascarado. Mascarado = todos os pedaços, separados por
+// espaço ou ponto, com uma única letra; "MARIA DE SA" é nome por extenso.
+function iniciaisMascaradas(nome: string): string {
+  const pedacos = String(nome)
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toUpperCase()
+    .split(/[\s.]+/)
+    .filter(Boolean);
+  if (pedacos.length === 0 || pedacos.some((p) => !/^[A-Z]$/.test(p))) {
+    return '';
+  }
+  return pedacos.join('');
 }
 
 // Cada palavra do nome atual aparece no candidato, na mesma ordem, inteira ou
@@ -565,33 +574,4 @@ function countInformativeWords(name: string): number {
     .split(/\s+/)
     .map((token) => token.replace(/[^A-Za-zÀ-ÿ0-9]/g, ''))
     .filter((token) => token.length >= 3).length;
-}
-
-function matchSiglas(sigParte: string, sigTitulo: string): boolean {
-  const a = sigParte.replace(/[^A-Z0-9]/g, '');
-  const b = sigTitulo.replace(/[^A-Z0-9]/g, '');
-
-  // Match exato → sucesso imediato
-  if (a === b) return true;
-
-  // Prefixo igual → ex: PBTVS começa com PBTV
-  if (b.startsWith(a) || a.startsWith(b)) return true;
-
-  // Tolerância: subsequência nos dois sentidos.
-  // Isso cobre casos como iniciais extras de stopwords (ex.: "NAS") no nome truncado.
-  if (isSubsequence(a, b) || isSubsequence(b, a)) return true;
-
-  return false;
-}
-
-function isSubsequence(target: string, source: string): boolean {
-  if (!target) return false;
-
-  let index = 0;
-  for (const char of source) {
-    if (char === target[index]) index++;
-    if (index === target.length) return true;
-  }
-
-  return false;
 }
