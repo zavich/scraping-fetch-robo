@@ -108,6 +108,52 @@ describe('atualizarNomesPartes', () => {
     expect(resultado.nome).toBe('MARIANA COSTA DE LIMA');
   });
 
+  it.each([
+    [
+      'nome por extenso com palavras curtas não é tratado como sigla',
+      'MARCOS DANIEL SOUZA',
+      'MARIA DE SA',
+      'MARIA DE SA',
+    ],
+    [
+      'sigla sem espaços não vira o magistrado',
+      'ROBERTO MARTINS CARDOSO LOPES',
+      'M.C.L.',
+      'M.C.L.',
+    ],
+    [
+      'sigla sem espaços é completada com iniciais exatas',
+      'SANDRA ALMEIDA',
+      'S.A.',
+      'SANDRA ALMEIDA',
+    ],
+    [
+      'nome parcialmente abreviado é completado',
+      'MARIANA COSTA DE LIMA',
+      'MARIANA C. L.',
+      'MARIANA COSTA DE LIMA',
+    ],
+    [
+      'nome por extenso não vira outro nome que começa igual',
+      'MARIANA COSTA DE LIMA',
+      'MARIA COSTA DE LIMA',
+      'MARIA COSTA DE LIMA',
+    ],
+    [
+      'nome por extenso é completado com sobrenome do meio',
+      'MARIA COSTA DE LIMA',
+      'MARIA LIMA',
+      'MARIA COSTA DE LIMA',
+    ],
+  ])('%s', (_caso, nomeNoTitulo, nomeDaParte, esperado) => {
+    const [resultado] = atualizarNomesPartes(
+      [titulo(`Decorrido o prazo de ${nomeNoTitulo} em 10/10/2026`)],
+      [parte(nomeDaParte)],
+    );
+
+    expect(resultado.nome).toBe(esperado);
+  });
+
   it('não mexe em advogado', () => {
     const advogado = parte('CARLOS E P N', 'ADVOGADO');
 
