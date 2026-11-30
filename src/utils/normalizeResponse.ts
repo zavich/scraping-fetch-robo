@@ -392,6 +392,11 @@ export function atualizarNomesPartes(
     // normaliza o título antes de aplicar o regex
     const normalized = normalizeTitleForRegex(titulo);
 
+    // "Conclusos os autos para ... a NOME": NOME é o magistrado, nunca parte.
+    // Sem isso o nome do juiz substituía o do reclamante quando as iniciais
+    // batiam por subsequência (ex.: 1001407-88.2024.5.02.0232).
+    if (/^Conclusos\b/i.test(normalized)) return;
+
     // Primeiro tenta extrair nomes em padrões textuais comuns de movimentação.
     extractNameHintsFromTitle(normalized).forEach((hint) => {
       nomesExtraidos.push({ nome: hint, siglas: gerarSiglas(hint) });
@@ -445,7 +450,18 @@ export function atualizarNomesPartes(
 
       // Comparador simples e robusto
       if (matchSiglas(sigParteClean, sigTitulo)) {
-        if (isBetterNameCandidate(melhorNome, nomeTitulo)) {
+        // Iniciais parecidas não bastam para trocar um nome por extenso: o
+        // candidato precisa ser o mesmo nome estendido (ex.: nome truncado).
+        // Nome em sigla (parte mascarada) só aceita candidato com as mesmas
+        // iniciais exatas: a tolerância de prefixo/subsequência trocava
+        // substituídos de ação coletiva pelo nome do sindicato.
+        const podeTrocar =
+          nomePlausivel(nomeTitulo) &&
+          (isInitialsLikeName(parte.nome)
+            ? sigParteClean === sigTitulo ||
+              sigParteClean === initialsFingerprint(nomeTitulo)
+            : estendeNome(parte.nome, nomeTitulo));
+        if (podeTrocar && isBetterNameCandidate(melhorNome, nomeTitulo)) {
           melhorNome = nomeTitulo;
         }
         // Continua procurando para privilegiar nome por extenso quando existir.
@@ -455,6 +471,42 @@ export function atualizarNomesPartes(
 
     return { ...parte, nome: melhorNome };
   });
+}
+
+// O regex de nomes também captura pedaços de título ("SISBAJUD A", "O SINDACS)").
+// Com parte mascarada em iniciais ("S. A."), qualquer pedaço com as mesmas
+// iniciais virava o nome dela. Nome de verdade tem ao menos 2 palavras de 3+
+// letras e não tem parênteses.
+function nomePlausivel(nome: string): boolean {
+  if (/[()]/.test(nome)) return false;
+  return countInformativeWords(nome) >= 2;
+}
+
+// Cada palavra do nome atual aparece no candidato, na mesma ordem, inteira ou
+// como início de palavra ("SINDICATO DOS TRAB" → "SINDICATO DOS TRABALHADORES ...").
+function estendeNome(atual: string, candidato: string): boolean {
+  const palavras = (nome: string) =>
+    String(nome)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase()
+      .replace(/[^A-Z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+
+  const doCandidato = palavras(candidato);
+  let posicao = 0;
+  for (const palavra of palavras(atual)) {
+    while (
+      posicao < doCandidato.length &&
+      !doCandidato[posicao].startsWith(palavra)
+    ) {
+      posicao++;
+    }
+    if (posicao === doCandidato.length) return false;
+    posicao++;
+  }
+  return true;
 }
 
 function initialsFingerprint(name: string): string {
