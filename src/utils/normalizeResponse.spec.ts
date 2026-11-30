@@ -11,7 +11,7 @@ function parte(nome: string, tipo = 'RECLAMANTE'): Partes {
     tipo,
     nome,
     polo: 'ATIVO',
-    documento: { numero: '41501418866' },
+    documento: { numero: '12345678909' },
   } as Partes;
 }
 
@@ -20,26 +20,26 @@ describe('atualizarNomesPartes', () => {
     const [resultado] = atualizarNomesPartes(
       [
         titulo(
-          'Conclusos os autos para despacho (genérica) a JERONIMO AZAMBUJA FRANCO NETO',
+          'Conclusos os autos para despacho (genérica) a ROBERTO MARTINS CARDOSO LOPES',
         ),
       ],
-      [parte('ANDRESSA FERRARI DO NASCIMENTO')],
+      [parte('MARIANA COSTA DE LIMA')],
     );
 
-    expect(resultado.nome).toBe('ANDRESSA FERRARI DO NASCIMENTO');
+    expect(resultado.nome).toBe('MARIANA COSTA DE LIMA');
   });
 
   it('não troca nome por extenso por outro nome só porque as iniciais batem', () => {
     const [resultado] = atualizarNomesPartes(
       [
         titulo(
-          'Decorrido o prazo de JERONIMO AZAMBUJA FRANCO NETO em 10/10/2026',
+          'Decorrido o prazo de ROBERTO MARTINS CARDOSO LOPES em 10/10/2026',
         ),
       ],
-      [parte('ANDRESSA FERRARI DO NASCIMENTO')],
+      [parte('MARIANA COSTA DE LIMA')],
     );
 
-    expect(resultado.nome).toBe('ANDRESSA FERRARI DO NASCIMENTO');
+    expect(resultado.nome).toBe('MARIANA COSTA DE LIMA');
   });
 
   it('completa nome truncado com a versão por extenso do título', () => {
@@ -57,28 +57,24 @@ describe('atualizarNomesPartes', () => {
 
   it('substitui nome em sigla pelo nome por extenso do título', () => {
     const [resultado] = atualizarNomesPartes(
-      [
-        titulo(
-          'Decorrido o prazo de ANDRESSA FERRARI DO NASCIMENTO em 10/10/2026',
-        ),
-      ],
-      [parte('A. F. N.')],
+      [titulo('Decorrido o prazo de MARIANA COSTA DE LIMA em 10/10/2026')],
+      [parte('M. C. L.')],
     );
 
-    expect(resultado.nome).toBe('ANDRESSA FERRARI DO NASCIMENTO');
+    expect(resultado.nome).toBe('MARIANA COSTA DE LIMA');
   });
 
   it('nome em sigla não vira o nome do magistrado', () => {
     const [resultado] = atualizarNomesPartes(
       [
         titulo(
-          'Conclusos os autos para julgamento Proferir sentença a JERONIMO AZAMBUJA FRANCO NETO',
+          'Conclusos os autos para julgamento Proferir sentença a ROBERTO MARTINS CARDOSO LOPES',
         ),
       ],
-      [parte('J. A. F. N.')],
+      [parte('R. M. C. L.')],
     );
 
-    expect(resultado.nome).toBe('J. A. F. N.');
+    expect(resultado.nome).toBe('R. M. C. L.');
   });
 
   it('parte mascarada não vira pedaço de título (0000482-31.2016.5.22.0104)', () => {
@@ -105,24 +101,20 @@ describe('atualizarNomesPartes', () => {
 
   it('nome mascarado com a inicial da preposição também é completado', () => {
     const [resultado] = atualizarNomesPartes(
-      [
-        titulo(
-          'Decorrido o prazo de ANDRESSA FERRARI DO NASCIMENTO em 10/10/2026',
-        ),
-      ],
-      [parte('A. F. D. N.')],
+      [titulo('Decorrido o prazo de MARIANA COSTA DE LIMA em 10/10/2026')],
+      [parte('M. C. D. L.')],
     );
 
-    expect(resultado.nome).toBe('ANDRESSA FERRARI DO NASCIMENTO');
+    expect(resultado.nome).toBe('MARIANA COSTA DE LIMA');
   });
 
   it('não mexe em advogado', () => {
-    const advogado = parte('THIAGO B P C', 'ADVOGADO');
+    const advogado = parte('CARLOS E P N', 'ADVOGADO');
 
     const [resultado] = atualizarNomesPartes(
       [
         titulo(
-          'Decorrido o prazo de THIAGO BOZOGLIAN PAULINO CORREA em 10/10/2026',
+          'Decorrido o prazo de CARLOS EDUARDO PEREIRA NUNES em 10/10/2026',
         ),
       ],
       [advogado],
